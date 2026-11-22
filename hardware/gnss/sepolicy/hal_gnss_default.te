@@ -2,5 +2,8 @@
 allow hal_gnss_default vndbinder_device:chr_file { ioctl open read write map };
 allow hal_gnss_default self:vsock_socket create_socket_perms_no_ioctl;
 
-# Live GPS fix handed over by tesla-android-virtual-gnss
+# Live fix from tesla-android-virtual-gnss, plus the last-known fix it persists for the boot
+# before a live fix arrives. One type for both: it is a vendor_internal_prop, so a vendor HAL
+# may read it, whereas the default_prop catch-all for unmapped properties is system-internal
+# and reading it from a vendor domain is a neverallow violation.
 get_prop(hal_gnss_default, tesla_android_gps_prop)

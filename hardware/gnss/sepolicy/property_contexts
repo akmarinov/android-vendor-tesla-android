@@ -1,1 +1,4 @@
-vendor.tesla-android.gps.    u:object_r:tesla_android_gps_prop:s0 prefix string
+# Live fix handed over by tesla-android-virtual-gnss, and the last-known fix it persists so a
+# position survives a reboot. Both are written by that service (init domain) and read by the HAL.
+vendor.tesla-android.gps.                 u:object_r:tesla_android_gps_prop:s0 prefix string
+persist.vendor.tesla-android.gps.last.    u:object_r:tesla_android_gps_prop:s0 prefix string

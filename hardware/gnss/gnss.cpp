@@ -17,7 +17,10 @@
 #include <string>
 #include <log/log.h>
 #include <cutils/properties.h>
+#include <stdint.h>
+#include <inttypes.h>
 #include <stdlib.h>
+#include <cmath>
 #include <time.h>
 
 #include "gnss.h"
@@ -27,6 +30,109 @@
 
 namespace {
 constexpr char kGnssDeviceName[] = "Tesla Android GPS";
+
+using goldfish::ahg10::GnssLocation;
+/* GnssLocationFlags is not using-declared: HIDL generates it as a namespace, and a
+ * using-declaration cannot name one, so the flags are referred to qualified. */
+
+/*
+ * Last fix persisted by tesla-android-virtual-gnss, surviving a reboot. One property holding
+ * "latitude,longitude,horizontal_accuracy_meters,timestamp_ms" rather than four: each persist
+ * write costs an SD card rewrite, and a single property can never be read half-updated.
+ */
+constexpr char kLastFixProperty[] = "persist.vendor.tesla-android.gps.last.fix";
+
+/* Guards against stale or nonsensical persisted values. */
+constexpr double kMaxSanityLatitude = 90.0;
+constexpr double kMaxSanityLongitude = 180.0;
+constexpr double kMaxSanityAccuracyMeters = 100000.0;
+constexpr int64_t kMinSanityTimestampMs = 1000000000000;  // 2001-09-09
+constexpr int64_t kMaxSanityTimestampMs = 4102444800000;  // 2100-01-01
+/* Older than this and the position is not worth claiming (wall clock, so a clock that is
+ * still unsynced after boot passes the check instead of hiding the fix). */
+constexpr int64_t kMaxLastKnownAgeMs = 7LL * 24 * 60 * 60 * 1000;
+/* Persisted properties are loaded long before the HAL starts; a few retries only cover a race. */
+constexpr int kLastKnownMaxAttempts = 5;
+
+/** Reads one comma-separated number, leaving the cursor on the separator. */
+bool parseField(char **cursor, double *out, double lowerBound, double upperBound) {
+    char *end = nullptr;
+    double parsed = strtod(*cursor, &end);
+
+    if (end == *cursor || !std::isfinite(parsed) || parsed < lowerBound || parsed > upperBound) {
+        return false;
+    }
+    *out = parsed;
+    *cursor = end;
+    return true;
+}
+
+int64_t wallClockMs(void) {
+    struct timespec now;
+
+    if (clock_gettime(CLOCK_REALTIME, &now) != 0) {
+        return 0;
+    }
+    return static_cast<int64_t>(now.tv_sec) * 1000 + now.tv_nsec / 1000000;
+}
+
+/**
+ * Reads the persisted last-known fix. Latitude, longitude, accuracy and timestamp are all
+ * required: the framework drops locations without an accuracy or a time (Location.isComplete()),
+ * and without a timestamp a stale position could not be aged out at all.
+ */
+bool readLastKnownFix(GnssLocation *location) {
+    char value[PROP_VALUE_MAX] = {0};
+    char *cursor = value;
+    char *end = nullptr;
+    double latitudeDegrees = 0.0;
+    double longitudeDegrees = 0.0;
+    double accuracyMeters = 0.0;
+    long long timestampMs = 0;
+
+    if (property_get(kLastFixProperty, value, "") <= 0) {
+        return false;
+    }
+    if (!parseField(&cursor, &latitudeDegrees, -kMaxSanityLatitude, kMaxSanityLatitude) ||
+        *cursor++ != ',' ||
+        !parseField(&cursor, &longitudeDegrees, -kMaxSanityLongitude, kMaxSanityLongitude) ||
+        *cursor++ != ',' ||
+        !parseField(&cursor, &accuracyMeters, 0.0, kMaxSanityAccuracyMeters) ||
+        *cursor++ != ',') {
+        return false;
+    }
+    timestampMs = strtoll(cursor, &end, 10);
+    if (end == cursor || *end != '\0' || timestampMs < static_cast<long long>(kMinSanityTimestampMs) ||
+        timestampMs > static_cast<long long>(kMaxSanityTimestampMs)) {
+        return false;
+    }
+
+    /* A clock that has not been synced since boot reads older than the fix: not the fix's fault. */
+    int64_t nowMs = wallClockMs();
+    if (nowMs > static_cast<int64_t>(timestampMs) &&
+        nowMs - static_cast<int64_t>(timestampMs) > kMaxLastKnownAgeMs) {
+        return false;
+    }
+
+    // No altitude, speed or bearing, and the timestamp stays the one from the fix itself: a
+    // last-known position must not be dressed up as a live fix.
+    *location = {
+        .gnssLocationFlags = static_cast<unsigned short>(
+            goldfish::ahg10::GnssLocationFlags::HAS_LAT_LONG |
+            goldfish::ahg10::GnssLocationFlags::HAS_HORIZONTAL_ACCURACY),
+        .latitudeDegrees = latitudeDegrees,
+        .longitudeDegrees = longitudeDegrees,
+        .altitudeMeters = 0.0,
+        .speedMetersPerSec = 0.0,
+        .bearingDegrees = 0.0,
+        .horizontalAccuracyMeters = static_cast<float>(accuracyMeters),
+        .verticalAccuracyMeters = 0.0,
+        .speedAccuracyMetersPerSecond = 0.0,
+        .bearingAccuracyDegrees = 0.0,
+        .timestamp = static_cast<int64_t>(timestampMs),
+    };
+    return true;
+}
 };
 
 namespace goldfish {
@@ -104,6 +210,8 @@ Return<bool> Gnss20::start() {
 
     mIsActive = true;
     mThread = std::thread([this]() {
+        bool lastKnownHandled = false;
+        int lastKnownAttempts = 0;
         while (mIsActive) {
             unsigned short flags =
                  ahg10::GnssLocationFlags::HAS_LAT_LONG |
@@ -117,11 +225,13 @@ Return<bool> Gnss20::start() {
             char speedString[PROP_VALUE_MAX] = {0};
             char bearingString[PROP_VALUE_MAX] = {0};
 
-            if (property_get("vendor.tesla-android.gps.latitude", latitudeDegreesString, "") > 0
+            bool haveLiveFix =
+                property_get("vendor.tesla-android.gps.latitude", latitudeDegreesString, "") > 0
                 && property_get("vendor.tesla-android.gps.longitude", longitudeDegreesString, "") > 0
                 && property_get("vendor.tesla-android.gps.vertical_accuracy", verticalAccuracyMetersString, "") > 0
-                && property_get("vendor.tesla-android.gps.timestamp", timestampString, "") > 0) {
+                && property_get("vendor.tesla-android.gps.timestamp", timestampString, "") > 0;
 
+            if (haveLiveFix) {
                 double speedMetersPerSec = 0.0;
                 if (property_get("vendor.tesla-android.gps.speed", speedString, "") > 0
                     && std::string(speedString) != "not-available" && std::isdigit(speedString[0])) {
@@ -151,6 +261,26 @@ Return<bool> Gnss20::start() {
                 };
 
                 this->reportLocation(location);
+            } else if (!lastKnownHandled && sGnssCallback != nullptr &&
+                       ++lastKnownAttempts <= kLastKnownMaxAttempts) {
+                /*
+                 * Nothing live yet: the browser has not sent a fix since boot. Report the snapshot
+                 * left by the previous boot once so getLastLocation() has a plausible position;
+                 * repeating it every second would make a stale fix look like a live stream. The
+                 * retries are bounded because the property stays absent on a device that never had
+                 * a fix, and they cover the persist properties not being loaded yet when the HAL
+                 * starts. Waiting for the callback keeps the report from being thrown away.
+                 */
+                ahg10::GnssLocation lastKnown;
+                bool haveLastKnown = readLastKnownFix(&lastKnown);
+
+                lastKnownHandled = haveLastKnown || lastKnownAttempts >= kLastKnownMaxAttempts;
+                if (haveLastKnown) {
+                    ALOGI("No live fix, reporting last-known position %f,%f from %" PRId64,
+                          lastKnown.latitudeDegrees, lastKnown.longitudeDegrees,
+                          lastKnown.timestamp);
+                    this->reportLocation(lastKnown);
+                }
             }
 
             std::this_thread::sleep_for(std::chrono::milliseconds(1000));
