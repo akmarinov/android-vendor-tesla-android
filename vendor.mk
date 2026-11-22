@@ -134,9 +134,11 @@ PRODUCT_PROPERTY_OVERRIDES += \
 
 ################################################################################
 
-# Google Apps
+# Google Apps (TESLA_ANDROID_WITHOUT_GAPPS=true builds without them)
 
+ifneq ($(TESLA_ANDROID_WITHOUT_GAPPS),true)
 $(call inherit-product, vendor/gapps/arm64/arm64-vendor.mk)
+endif
 
 ################################################################################
 
@@ -257,16 +259,6 @@ PRODUCT_COPY_FILES += \
      $(LOCAL_PATH)/services/lighttpd/www-default/beta/js/touchscreen/touchscreen-controller.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/beta/js/touchscreen/touchscreen-controller.js \
      $(LOCAL_PATH)/services/lighttpd/www-default/beta/js/vendor/reconnecting/reconnecting-websocket.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/beta/js/vendor/reconnecting/reconnecting-websocket.js \
      $(LOCAL_PATH)/services/lighttpd/www-default/browserconfig.xml:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/browserconfig.xml \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/canvaskit.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/canvaskit.js \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/canvaskit.js.symbols:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/canvaskit.js.symbols \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/canvaskit.wasm:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/canvaskit.wasm \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/chromium/canvaskit.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/chromium/canvaskit.js \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/chromium/canvaskit.js.symbols:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/chromium/canvaskit.js.symbols \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/chromium/canvaskit.wasm:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/chromium/canvaskit.wasm \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/skwasm.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/skwasm.js \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/skwasm.js.symbols:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/skwasm.js.symbols \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/skwasm.wasm:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/skwasm.wasm \
-     $(LOCAL_PATH)/services/lighttpd/www-default/canvaskit/skwasm.worker.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/canvaskit/skwasm.worker.js \
      $(LOCAL_PATH)/services/lighttpd/www-default/estimator.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/estimator.js \
      $(LOCAL_PATH)/services/lighttpd/www-default/favicon.ico:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/favicon.ico \
      $(LOCAL_PATH)/services/lighttpd/www-default/flutter.js:$(TARGET_COPY_OUT_VENDOR)/tesla-android/lighttpd/www-default/flutter.js \
@@ -351,7 +343,7 @@ PRODUCT_PROPERTY_OVERRIDES += \
     ro.lmk.low=1001 \
     ro.lmk.medium=800 \
     ro.lmk.upgrade_pressure=100 \
-    ro.lmk.use_minfree_levels=true \
+    ro.lmk.use_minfree_levels=false \
 
 ################################################################################
 

@@ -1,4 +1,4 @@
-on zygote-start
+on post-fs-data
     # Create directories for lighttpd logs
     mkdir /data/vendor/tesla-android
     mkdir /data/vendor/tesla-android/lighttpd
@@ -6,6 +6,8 @@ on zygote-start
     # Create directories OTA updates
     mkdir /data/vendor/tesla-android/ota 0770 system cache encryption=Require
     mkdir /data/vendor/tesla-android/bootFiles
+    # lighttpd only needs /data and /vendor: serve the setup page before boot ends
+    start lighttpd
 
 service updateBootFiles /system/bin/sh /vendor/etc/updateBootFiles.sh
      user root 
@@ -65,11 +67,20 @@ service tesla-android-audio-relay /vendor/bin/tesla-android-audio-relay
     seclabel u:r:audioserver:s0
     disabled
     
-service usbmuxd /system/bin/usbmuxd -vv -f -n -z
+service usbmuxd /system/bin/usbmuxd -f -n -z
     user root
     group root
     seclabel u:r:init:s0
     disabled    
+
+# Services that only need SurfaceFlinger (and /data) can come up long before the
+# car powers the infotainment browser; the car no longer waits for sys.boot_completed.
+on property:init.svc.surfaceflinger=running
+    start tesla-android-configuration-manager
+    start tesla-android-virtual-display
+    start tesla-android-virtual-touchscreen
+    start tesla-android-virtual-gnss
+    start tesla-android-audio-relay
 
 on property:sys.boot_completed=1
     # Network sysctls (increase TCP socket buffer limits / improve download throughput)
@@ -81,13 +92,9 @@ on property:sys.boot_completed=1
     write /proc/sys/net/ipv4/tcp_wmem "4096 65536 8388608"
     write /proc/sys/net/ipv4/tcp_moderate_rcvbuf 1
     write /proc/sys/net/ipv4/tcp_window_scaling 1
+    # Keep unsent streaming data out of the socket buffers: lower latency on weak Wi-Fi
+    write /proc/sys/net/ipv4/tcp_notsent_lowat 131072
     start updateBootFiles
     start usbmuxd
-    start tesla-android-configuration-manager
     start tesla-android-usb-networking-initialiser
-    start tesla-android-virtual-touchscreen
-    start tesla-android-virtual-display
-    start tesla-android-virtual-gnss
-    start tesla-android-audio-relay
-    start lighttpd
     start preinstall

@@ -67,10 +67,7 @@ _flutter.buildConfig = {"engineRevision":"82bd5b7209295a5b7ff8cae0df96e7870171e3
     var loading = document.querySelector("#loading");
     _flutter.loader.load({
       onEntrypointLoaded: async function(engineInitializer) {
-        const appRunner = await engineInitializer.initializeEngine({
-          renderer: "canvaskit",
-          canvasKitBaseUrl: "/canvaskit/",
-        });
+        const appRunner = await engineInitializer.initializeEngine({});
         window.setTimeout(function () { loading.remove(); }, 200);
         await appRunner.runApp();
       }

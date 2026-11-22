@@ -117,20 +117,20 @@ Return<bool> Gnss20::start() {
             char speedString[PROP_VALUE_MAX] = {0};
             char bearingString[PROP_VALUE_MAX] = {0};
 
-            if (property_get("persist.tesla-android.gps.latitude", latitudeDegreesString, "") > 0
-                && property_get("persist.tesla-android.gps.longitude", longitudeDegreesString, "") > 0
-                && property_get("persist.tesla-android.gps.vertical_accuracy", verticalAccuracyMetersString, "") > 0
-                && property_get("persist.tesla-android.gps.timestamp", timestampString, "") > 0) {
+            if (property_get("vendor.tesla-android.gps.latitude", latitudeDegreesString, "") > 0
+                && property_get("vendor.tesla-android.gps.longitude", longitudeDegreesString, "") > 0
+                && property_get("vendor.tesla-android.gps.vertical_accuracy", verticalAccuracyMetersString, "") > 0
+                && property_get("vendor.tesla-android.gps.timestamp", timestampString, "") > 0) {
 
                 double speedMetersPerSec = 0.0;
-                if (property_get("persist.tesla-android.gps.speed", speedString, "") > 0
+                if (property_get("vendor.tesla-android.gps.speed", speedString, "") > 0
                     && std::string(speedString) != "not-available" && std::isdigit(speedString[0])) {
                     speedMetersPerSec = atof(speedString);
                     flags |= ahg10::GnssLocationFlags::HAS_SPEED;
                 }
 
                 double bearingDegrees = 0.0;
-                if (property_get("persist.tesla-android.gps.bearing", bearingString, "") > 0
+                if (property_get("vendor.tesla-android.gps.bearing", bearingString, "") > 0
                     && std::string(bearingString) != "not-available" && std::isdigit(bearingString[0])) {
                     bearingDegrees = atof(bearingString);
                     flags |= ahg10::GnssLocationFlags::HAS_BEARING;
