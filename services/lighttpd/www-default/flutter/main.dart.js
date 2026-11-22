@@ -79434,14 +79434,14 @@ ah(){return new A.P8(self.document.createElement("iframe"))}}
 A.P8.prototype={
 av(){this.aJ()
 var s=this.d
-s.src="/android.html"
+s.src="/flutter/android.html"
 s.style.border="none"
 $.aou()
-$.F0().z2("/android.html",new A.aic(this),!0)},
+$.F0().z2("/flutter/android.html",new A.aic(this),!0)},
 m(){var s=this.e
 if(s!=null){self.window.removeEventListener("message",s)
 this.e=null}this.aD()},
-H(a){return new A.x6("/android.html",new A.aib(this),null,null)},
+H(a){return new A.x6("/flutter/android.html",new A.aib(this),null,null)},
 oy(){var s=0,r=A.K(t.H),q,p=this,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a,a0
 var $async$oy=A.G(function(a1,a2){if(a1===1)return A.H(a2,r)
 while(true)switch(s){case 0:a=$.ea().$1$0(t.J9)
@@ -86525,7 +86525,7 @@ B.a_F=new A.ci(8207,8207,B.J,t.Q)
 B.a_G=new A.ci(97,122,B.q,t.Q)
 B.cv=new A.AS(!1)
 B.a_I=new A.AS(!0)
-B.a_J=new A.dD("/android.html",A.a6("dD<p>"))
+B.a_J=new A.dD("/flutter/android.html",A.a6("dD<p>"))
 B.a5=new A.ig(0,"monochrome")
 B.a_K=new A.ig(1,"neutral")
 B.a_L=new A.ig(2,"tonalSpot")

@@ -1,0 +1,152 @@
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -388,118 +388,43 @@
+ 
+ ## static lighttpd server (used in conjunction with -DLIGHTTPD_STATIC)
+ ## (order is not important)
++## NOTE: module list pruned for this deployment (tesla-android lighttpd.conf):
++##   modules in server.modules + config-required builtins
++##   (alias/indexfile/staticfile/dirlisting are auto-added by config compat)
+ lighttpd_SOURCES = \
+   $(src) \
+   mod_access.c \
+   mod_accesslog.c \
+-  mod_ajp13.c \
+   mod_alias.c \
+   mod_auth.c \
+   mod_auth_api.c \
+   mod_authn_file.c \
+-  mod_cgi.c \
+   mod_deflate.c \
+   mod_dirlisting.c \
+-  mod_evhost.c \
+   mod_expire.c \
+-  mod_extforward.c \
+-  mod_fastcgi.c \
+   mod_indexfile.c \
+   mod_proxy.c \
+   mod_redirect.c \
+   mod_rewrite.c \
+-  mod_rrdtool.c \
+-  mod_scgi.c \
+   mod_setenv.c \
+-  mod_simple_vhost.c \
+-  mod_sockproxy.c \
+-  mod_ssi.c \
+-  mod_staticfile.c \
+-  mod_status.c \
+-  mod_userdir.c \
+-  mod_vhostdb.c \
+-  mod_vhostdb_api.c \
+-  mod_webdav.c
++  mod_staticfile.c
+ lighttpd_CPPFLAGS = \
+-  $(XML_CFLAGS) $(SQLITE_CFLAGS) \
+   $(FAM_CFLAGS) $(LIBUNWIND_CFLAGS)
+ lighttpd_LDADD = \
+   $(common_libadd) \
+-  $(CRYPT_LIB) $(CRYPTO_LIB) $(XXHASH_LIBS) \
+-  $(XML_LIBS) $(SQLITE_LIBS) $(ELFTC_LIB) \
+-  $(PCRE_LIB) $(Z_LIB) $(ZSTD_LIB) $(BZ_LIB) $(BROTLI_LIBS) $(DEFLATE_LIBS) \
++  $(CRYPT_LIB) $(CRYPTO_LIB) \
++  $(PCRE_LIB) $(Z_LIB) \
+   $(DL_LIB) $(SENDFILE_LIB) $(ATTR_LIB) \
+   $(FAM_LIBS) $(LIBUNWIND_LIBS)
+ lighttpd_LDFLAGS = -export-dynamic
+ 
+-lighttpd_SOURCES += h2.c ls-hpack/lshpack.c algo_xxhash.c
+-lighttpd_LDADD += $(XXHASH_LIBS)
+-if BUILD_WITH_MAXMINDDB
+-lighttpd_SOURCES += mod_maxminddb.c
+-lighttpd_LDADD += $(MAXMINDDB_LIB)
+-endif
+-if BUILD_WITH_LUA
+-lighttpd_SOURCES += mod_magnet.c mod_magnet_cache.c algo_hmac.c
+-lighttpd_CPPFLAGS += $(LUA_CFLAGS)
+-lighttpd_LDADD += $(LUA_LIBS) -lm
+-endif
+-if BUILD_WITH_KRB5
+-lighttpd_SOURCES += mod_authn_gssapi.c
+-lighttpd_LDADD += $(KRB5_LIB)
+-endif
+-if BUILD_WITH_LDAP
+-lighttpd_SOURCES += mod_authn_ldap.c mod_vhostdb_ldap.c
+-lighttpd_LDADD += $(LDAP_LIB) $(LBER_LIB)
+-endif
+-if BUILD_WITH_PAM
+-lighttpd_SOURCES += mod_authn_pam.c
+-lighttpd_LDADD += $(PAM_LIB)
+-endif
+-if BUILD_WITH_MYSQL
+-lighttpd_SOURCES += mod_vhostdb_mysql.c
+-lighttpd_CPPFLAGS += $(MYSQL_CFLAGS)
+-lighttpd_LDADD += $(MYSQL_LIBS)
+-endif
+-if BUILD_WITH_PGSQL
+-lighttpd_SOURCES += mod_vhostdb_pgsql.c
+-lighttpd_CPPFLAGS += $(PGSQL_CFLAGS)
+-lighttpd_LDADD += $(PGSQL_LIBS)
+-endif
+-if BUILD_WITH_DBI
+-lighttpd_SOURCES += mod_authn_dbi.c mod_vhostdb_dbi.c
+-lighttpd_CPPFLAGS += $(DBI_CFLAGS)
+-lighttpd_LDADD += $(DBI_LIBS)
+-endif
+ if BUILD_WITH_OPENSSL
+ lighttpd_SOURCES += mod_openssl.c
+ lighttpd_CPPFLAGS += $(OPENSSL_CFLAGS)
+ lighttpd_LDADD += $(OPENSSL_LIBS)
+ endif
+-if BUILD_WITH_BORINGSSL
+-lighttpd_SOURCES += mod_boringssl.c
+-lighttpd_CPPFLAGS += $(BORINGSSL_CFLAGS)
+-lighttpd_LDADD += $(BORINGSSL_LIBS)
+-endif
+-if BUILD_WITH_MBEDTLS
+-lighttpd_SOURCES += mod_mbedtls.c
+-lighttpd_LDADD += $(MTLS_LIBS)
+-endif
+-if BUILD_WITH_GNUTLS
+-lighttpd_SOURCES += mod_gnutls.c
+-lighttpd_CPPFLAGS += $(GNUTLS_CFLAGS)
+-lighttpd_LDADD += $(GNUTLS_LIBS)
+-endif
+-if BUILD_WITH_NSS
+-lighttpd_SOURCES += mod_nss.c
+-lighttpd_CPPFLAGS += $(NSS_CFLAGS)
+-lighttpd_LDADD += $(NSS_LIBS)
+-endif
+-if BUILD_WITH_WOLFSSL
+-lighttpd_SOURCES += mod_wolfssl.c
+-lighttpd_CPPFLAGS += $(WOLFSSL_CFLAGS)
+-lighttpd_LDADD += $(WOLFSSL_LIBS)
+-endif
+ 
++
+ else
+ 
+ ## default lighttpd server
+--- /dev/null
++++ b/src/plugin-static.h
+@@ -0,0 +1,21 @@
++/* static build: modules compiled into the lighttpd binary (see INSTALL).
++ * Set = modules in tesla-android lighttpd.conf + the modules the config
++ * compat layer auto-adds (alias/indexfile/staticfile/dirlisting) + openssl.
++ * mod_h2 intentionally NOT registered: plugins_load() (LIGHTTPD_STATIC path)
++ * skips a missing mod_h2 by clearing srvconf.h2proto, so HTTP/2 stays off,
++ * matching the 1.4.58 binary this replaces. */
++PLUGIN_INIT(mod_access)
++PLUGIN_INIT(mod_accesslog)
++PLUGIN_INIT(mod_alias)
++PLUGIN_INIT(mod_auth)
++PLUGIN_INIT(mod_authn_file)
++PLUGIN_INIT(mod_deflate)
++PLUGIN_INIT(mod_dirlisting)
++PLUGIN_INIT(mod_expire)
++PLUGIN_INIT(mod_indexfile)
++PLUGIN_INIT(mod_openssl)
++PLUGIN_INIT(mod_proxy)
++PLUGIN_INIT(mod_redirect)
++PLUGIN_INIT(mod_rewrite)
++PLUGIN_INIT(mod_setenv)
++PLUGIN_INIT(mod_staticfile)

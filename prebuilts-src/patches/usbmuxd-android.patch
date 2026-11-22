@@ -1,0 +1,57 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -54,7 +54,7 @@
+ #include "conf.h"
+ 
+ static const char *socket_path = "/var/run/usbmuxd";
+-#define DEFAULT_LOCKFILE "/var/run/usbmuxd.pid"
++#define DEFAULT_LOCKFILE "/data/local/tmp/usbmuxd.pid" /* matches prior on-device build; /var/run not writable pre-boot on this device */
+ static const char *lockfile = DEFAULT_LOCKFILE;
+ 
+ // Global state used in other files
+@@ -538,6 +538,7 @@
+ {
+ 	static struct option longopts[] = {
+ 		{"help", no_argument, NULL, 'h'},
++		{"foreground", no_argument, NULL, 'f'}, /* accepted for init.rc compat; default is foreground already */
+ 		{"background", no_argument, NULL, 'b'},
+ 		{"verbose", no_argument, NULL, 'v'},
+ 		{"user", required_argument, NULL, 'U'},
+@@ -562,11 +563,11 @@
+ 	int c;
+ 
+ #ifdef HAVE_SYSTEMD
+-	const char* opts_spec = "hbvVuU:xXsnzl:pC:S:P:";
++	const char* opts_spec = "hbvVuU:fxXsnzl:pC:S:P:";
+ #elif HAVE_UDEV
+-	const char* opts_spec = "hbvVuU:xXnzl:pC:S:P:";
++	const char* opts_spec = "hbvVuU:fxXnzl:pC:S:P:";
+ #else
+-	const char* opts_spec = "hbvVU:xXnzl:pC:S:P:";
++	const char* opts_spec = "hbvVU:fxXnzl:pC:S:P:";
+ #endif
+ 
+ 	while (1) {
+@@ -579,6 +580,9 @@
+ 		case 'h':
+ 			usage();
+ 			exit(0);
++		case 'f':
++			/* foreground is the default in master; accepted as no-op */
++			break;
+ 		case 'b':
+ 			background = 1;
+ 			break;
+--- a/src/conf.c
++++ b/src/conf.c
+@@ -127,6 +127,10 @@
+ #else
+ #ifdef __APPLE__
+ 	base_config_dir = strdup("/var/db");
++#elif defined(__ANDROID__)
++	/* /var/lib is not a writable, boot-time-early path on Android; the prior
++	 * on-device build kept pair records under /data/local/tmp/lockdown */
++	base_config_dir = strdup("/data/local/tmp");
+ #else
+ 	base_config_dir = strdup("/var/lib");
+ #endif
