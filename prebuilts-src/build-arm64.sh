@@ -115,6 +115,7 @@ mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd -P)
 case "$WORK" in "$OUT"|"$CACHE") die "working directory must differ from output/cache" ;; esac
 
+case "$WORK" in *[[:space:]]*) die "work directory must not contain spaces (it goes into CFLAGS): $WORK" ;; esac
 SRC=$WORK/src BUILD=$WORK/build PREFIX=$WORK/prefix LOGS=$WORK/logs TCROOT=$WORK/toolchain
 
 need_cmd curl; need_cmd tar; need_cmd make; need_cmd perl; need_cmd patch
@@ -175,8 +176,11 @@ export OBJCOPY=$TC/llvm-objcopy
 # -Werror - so every decl check would fail and configure would silently
 # disable features it could not see (HAVE_PLIST_JSON in libimobiledevice).
 export CPPFLAGS=
-export CFLAGS="-O2 -ffunction-sections -fdata-sections -fPIC"
-export CXXFLAGS="-O2 -ffunction-sections -fdata-sections -fPIC"
+# -ffile-prefix-map keeps the build directory out of __FILE__ strings (lighttpd and
+# usbmuxd log messages). OpenSSL and lighttpd still embed --prefix/--sysroot paths
+# under $WORK, so build with a neutral -w (e.g. /tmp/ta-arm64-prebuilts).
+export CFLAGS="-O2 -ffunction-sections -fdata-sections -fPIC -ffile-prefix-map=$WORK=/build"
+export CXXFLAGS="-O2 -ffunction-sections -fdata-sections -fPIC -ffile-prefix-map=$WORK=/build"
 export LDFLAGS="-L$PREFIX/lib -Wl,--gc-sections -Wl,-z,max-page-size=16384 -pie"
 export PKG_CONFIG
 export PKG_CONFIG_PATH=

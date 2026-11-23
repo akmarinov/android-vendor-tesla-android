@@ -107,12 +107,14 @@ patches, same flags, no network beyond the pinned URLs. It is **not**
 bit-reproducible, so a rebuild elsewhere will not reproduce the shipped
 sha256 below:
 
-* absolute paths are baked in: lighttpd's `LIBRARY_DIR`/`SBIN_DIR` come from
-  `--prefix` and `__FILE__` appears in its log messages; OpenSSL embeds the
-  `--sysroot=` of its toolchain shim plus `ENGINESDIR`/`MODULESDIR`. Rebuilding
-  anywhere else therefore hashes differently. (`-fmacro-prefix-map=<workdir>=/build`
-  in `CFLAGS` would drop the source paths from lighttpd's logs; not applied
-  because it would change the validated binary.)
+* absolute paths under the `-w` work directory are baked in: lighttpd's
+  `LIBRARY_DIR`/`SBIN_DIR` come from `--prefix`, and OpenSSL embeds the
+  `--sysroot=` of its toolchain shim plus `ENGINESDIR`/`MODULESDIR`. Source paths
+  in `__FILE__` (lighttpd and usbmuxd log messages) are mapped to `/build` with
+  `-ffile-prefix-map`. The shipped binaries were built with
+  `-w /tmp/ta-arm64-prebuilts` so no user or machine path ends up in them; use
+  the same `-w` to get identical strings. Any other work directory hashes
+  differently.
 * the shipped binaries come from this script. An earlier interactive build
   (never released) had three defects the script fixes:
   1. `case 'f':` — that `usbmuxd` had `f` in its optstring but no handler, so
@@ -128,12 +130,12 @@ sha256 below:
   the one the earlier interactive build used (verified with `diff`), so the
   feature set is unchanged.
 
-Verified 2026-11-22 by running the script from scratch (`-c` cache, NDK r27d,
+Verified 2026-11-23 by running the script from scratch (`-c` cache, `-w /tmp/ta-arm64-prebuilts`, NDK r27d,
 macOS/arm64 host; exit 0, all post-build checks pass):
 
 ```
-shipped  services/lighttpd/lighttpd        6662872 B  bb464a77825099998ee04c34ef4e2563ac976c1fdf36cc381d2282695f9644b1
-shipped  services/iosTethering/bin/usbmuxd 5034976 B  f3d19164163d3aab5afbc508a14daafae5f327554605a0812c8bf35a8a186e28
+shipped  services/lighttpd/lighttpd        6658520 B  28e530de1e344aa9868dd05de2871b6de4bdaef4183ee37479760a530fdb7b69
+shipped  services/iosTethering/bin/usbmuxd 5034720 B  0a95fada891173b12f7e7183fc7267e1a0061f046b7a3c811147334398be9e9b
 ```
 
 Both rebuilt binaries are `EM_AARCH64`, `DYN` (PIE, interpreter

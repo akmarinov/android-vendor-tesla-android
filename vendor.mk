@@ -127,6 +127,7 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/services/updateBootFiles/updateBootFiles.sh:$(TARGET_COPY_OUT_VENDOR)/etc/updateBootFiles.sh \
+    $(LOCAL_PATH)/services/diag/tesla-android-diag.sh:$(TARGET_COPY_OUT_VENDOR)/etc/tesla-android-diag.sh \
 
 PRODUCT_PROPERTY_OVERRIDES += \
     persist.tesla_android.bootFilesVersion=0 \

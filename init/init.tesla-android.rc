@@ -73,6 +73,15 @@ service usbmuxd /system/bin/usbmuxd -f -n -z
     seclabel u:r:init:s0
     disabled    
 
+# TEMPORARY: records hotspot traffic metadata to /data/vendor/tesla-android/diag to debug
+# the offline-mode connectivity check on new Tesla firmware. Remove once that is fixed.
+service tesla-android-diag /system/bin/sh /vendor/etc/tesla-android-diag.sh
+    user root
+    group root
+    seclabel u:r:init:s0
+    disabled
+    oneshot
+
 # Services that only need SurfaceFlinger (and /data) can come up long before the
 # car powers the infotainment browser; the car no longer waits for sys.boot_completed.
 on property:init.svc.surfaceflinger=running
@@ -83,6 +92,7 @@ on property:init.svc.surfaceflinger=running
     start tesla-android-audio-relay
 
 on property:sys.boot_completed=1
+    start tesla-android-diag
     # Network sysctls (increase TCP socket buffer limits / improve download throughput)
     write /proc/sys/net/core/rmem_max 8388608
     write /proc/sys/net/core/rmem_default 524288
