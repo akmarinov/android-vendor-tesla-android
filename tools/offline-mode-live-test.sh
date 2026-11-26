@@ -18,6 +18,8 @@
 # the block device: the preinstall service, which init starts at the end of every
 # boot, then runs /data/vendor/ta/boot.sh (it still runs preinstall.sh itself). That
 # script re-applies everything "apply" does. "uninstall" writes the original bytes back.
+#   tools/offline-mode-live-test.sh wildcard on|off  # experiment, takes effect next boot:
+#     answer every DNS name with the spoofed address (needs "install")
 # Run "uninstall" before a factory reset (the hook script lives on /data). An OTA update
 # installs a fresh /vendor and so drops the hook by itself.
 #
@@ -151,6 +153,15 @@ case "${1:-}" in
     adb shell "rm -rf $hook_dir"
     echo "Uninstalled. Reboot to finish: adb reboot"
     ;;
+  wildcard)
+    case "${2:-}" in
+      on) adb shell "[ -d $hook_dir ] && touch $hook_dir/wildcard-dns" \
+            || { echo "run install first"; exit 1; } ;;
+      off) adb shell "rm -f $hook_dir/wildcard-dns" ;;
+      *) echo "usage: $0 wildcard on|off"; exit 2 ;;
+    esac
+    echo "Wildcard DNS $2 from the next boot (adb reboot, or plug the Pi into the car)."
+    ;;
   collect)
     out="ta-diag-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$out"
@@ -167,7 +178,7 @@ case "${1:-}" in
     echo "Reverted (a reboot also undoes everything)."
     ;;
   *)
-    sed -n '2,31p' "$0"
+    sed -n '2,33p' "$0"
     exit 2
     ;;
 esac

@@ -28,4 +28,26 @@ while [ "$i" -lt 120 ]; do
   sleep 5
 done &
 
+# EXPERIMENT, on while $D/wildcard-dns exists ("offline-mode-live-test.sh wildcard on"):
+# answer every DNS name with the spoofed address, so Tesla's cloud hostnames resolve and
+# their connections reach the Pi (TLS to them still fails on the certificate). The car's
+# queries to 172.16.0.1:53 are redirected to a second dnsmasq on port 5354; netd's own
+# dnsmasq keeps doing DHCP.
+if [ -f "$D/wildcard-dns" ]; then
+  (
+    while ! ip -4 addr show wlan0 2> /dev/null | grep -q 'inet 172\.16\.0\.1/'; do sleep 5; done
+    for proto in udp tcp; do
+      iptables -w -t nat -C PREROUTING -i wlan0 -p $proto --dport 53 -j REDIRECT --to-ports 5354 2> /dev/null \
+        || iptables -w -t nat -I PREROUTING -i wlan0 -p $proto --dport 53 -j REDIRECT --to-ports 5354
+    done
+    while true; do
+      dnsmasq --keep-in-foreground --port=5354 --no-resolv --no-hosts --user=root --pid-file \
+        --listen-address=172.16.0.1 --bind-interfaces --log-queries \
+        --address=/#/104.248.101.213 \
+        --address=/youtu.be/216.58.215.78 --address=/www.youtu.be/216.58.215.78
+      sleep 5
+    done
+  ) &
+fi
+
 [ -f "$D/diag.sh" ] && exec sh "$D/diag.sh"
