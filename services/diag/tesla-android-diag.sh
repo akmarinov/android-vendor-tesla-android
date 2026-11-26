@@ -41,7 +41,8 @@ if [ -x /system/bin/tcpdump ]; then
       while ! ip link show wlan0 > /dev/null 2>&1; do sleep 5; done
       runs=$((runs % 10 + 1))
       # UDP (DNS/DHCP), ICMP, TCP SYN/FIN/RST and TLS handshake records (for SNI).
-      tcpdump -i wlan0 -n -s 512 -C 2 -W 3 -w "$OUT/wlan0-run$runs.pcap" \
+      # -U writes each packet out at once: the Pi loses power without a shutdown.
+      tcpdump -i wlan0 -n -U -s 512 -C 2 -W 3 -w "$OUT/wlan0-run$runs.pcap" \
         'udp or icmp or icmp6 or (tcp[tcpflags] & (tcp-syn|tcp-fin|tcp-rst) != 0) or (tcp port 443 and tcp[((tcp[12] & 0xf0) >> 2)] = 0x16)' \
         > /dev/null 2>> "$OUT/tcpdump.err"
       sleep 5
