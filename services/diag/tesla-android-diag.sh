@@ -41,7 +41,7 @@ if [ -x /system/bin/tcpdump ]; then
       while ! ip link show wlan0 > /dev/null 2>&1; do sleep 5; done
       runs=$((runs % 10 + 1))
       # UDP (DNS/DHCP), ICMP, TCP SYN/FIN/RST and TLS handshake records (for SNI).
-      # -U writes each packet out at once: the Pi loses power without a shutdown.
+      # -U writes each packet out at once (the sync loop below then stores it).
       tcpdump -i wlan0 -n -U -s 512 -C 2 -W 3 -w "$OUT/wlan0-run$runs.pcap" \
         'udp or icmp or icmp6 or (tcp[tcpflags] & (tcp-syn|tcp-fin|tcp-rst) != 0) or (tcp port 443 and tcp[((tcp[12] & 0xf0) >> 2)] = 0x16)' \
         > /dev/null 2>> "$OUT/tcpdump.err"
@@ -51,6 +51,13 @@ if [ -x /system/bin/tcpdump ]; then
 else
   echo "tcpdump not in this build (user variant?)" > "$OUT/tcpdump.err"
 fi
+
+# The Pi loses power without a shutdown (the car cuts USB power), and written data sits in
+# the page cache for up to ~30 s before the kernel stores it. Flush it to disk often.
+while true; do
+  sleep 10
+  sync
+done &
 
 while true; do
   if [ -f "$OUT/clients.txt" ] && [ "$(stat -c %s "$OUT/clients.txt")" -gt 1048576 ]; then
