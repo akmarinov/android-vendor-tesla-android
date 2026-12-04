@@ -20,6 +20,8 @@
 # script re-applies everything "apply" does. "uninstall" writes the original bytes back.
 #   tools/offline-mode-live-test.sh wildcard on|off  # experiment, takes effect next boot:
 #     answer every DNS name with the spoofed address (needs "install")
+#   tools/offline-mode-live-test.sh lte on|off       # takes effect next boot: fail Tesla's
+#     connectivity check so the car keeps its own LTE; open http://172.16.0.1 (needs "install")
 # Run "uninstall" before a factory reset (the hook script lives on /data). An OTA update
 # installs a fresh /vendor and so drops the hook by itself.
 #
@@ -131,9 +133,14 @@ case "${1:-}" in
     trap 'rm -rf "$tmp"' EXIT
     adb shell "umount $conf $page 2> /dev/null; true"
     adb shell cat "$conf" | sed '/^# Offline mode headers/,$d' > "$tmp/lighttpd.conf"
+    cp "$tmp/lighttpd.conf" "$tmp/lighttpd-lte.conf"
     sed -n '/^# Offline mode: answer/,$p' "$repo/services/lighttpd/lighttpd.conf" >> "$tmp/lighttpd.conf"
+    cat "$repo/tools/offline-mode-lte.conf" >> "$tmp/lighttpd-lte.conf"
+    sed -n '/^# TEMPORARY diagnostics/,$p' "$repo/services/lighttpd/lighttpd.conf" >> "$tmp/lighttpd-lte.conf"
     adb shell "mkdir -p $hook_dir"
     adb push -q "$tmp/lighttpd.conf" "$hook_dir/lighttpd.conf"
+    adb push -q "$tmp/lighttpd-lte.conf" "$hook_dir/lighttpd-lte.conf"
+    adb shell "/vendor/bin/lighttpd -tt -f $hook_dir/lighttpd-lte.conf"
     adb push -q "$repo/services/lighttpd/www-default/online/status.html" "$hook_dir/status.html"
     adb push -q "$repo/services/diag/tesla-android-diag.sh" "$hook_dir/diag.sh"
     adb push -q "$repo/tools/offline-mode-boot-hook.sh" "$hook_dir/boot.sh"
@@ -162,6 +169,15 @@ case "${1:-}" in
     esac
     echo "Wildcard DNS $2 from the next boot (adb reboot, or plug the Pi into the car)."
     ;;
+  lte)
+    case "${2:-}" in
+      on) adb shell "[ -f $hook_dir/lighttpd-lte.conf ] && touch $hook_dir/lte-mode" \
+            || { echo "run install first"; exit 1; } ;;
+      off) adb shell "rm -f $hook_dir/lte-mode" ;;
+      *) echo "usage: $0 lte on|off"; exit 2 ;;
+    esac
+    echo "LTE mode $2 from the next boot (adb reboot, or plug the Pi into the car)."
+    ;;
   collect)
     out="ta-diag-$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$out"
@@ -178,7 +194,7 @@ case "${1:-}" in
     echo "Reverted (a reboot also undoes everything)."
     ;;
   *)
-    sed -n '2,33p' "$0"
+    sed -n '2,35p' "$0"
     exit 2
     ;;
 esac

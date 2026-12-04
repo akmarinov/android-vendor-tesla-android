@@ -7,8 +7,12 @@ D=/data/vendor/ta
 # What the preinstall service normally does (first-boot app install).
 sh /vendor/etc/preinstall.sh
 
-if [ -f "$D/lighttpd.conf" ] && [ -f "$D/status.html" ]; then
-  mount -o bind "$D/lighttpd.conf" /vendor/tesla-android/lighttpd/lighttpd.conf
+# "LTE mode" ($D/lte-mode, "offline-mode-live-test.sh lte on") serves a config that fails
+# Tesla's connectivity check, so the car keeps LTE for internet.
+conf="$D/lighttpd.conf"
+[ -f "$D/lte-mode" ] && [ -f "$D/lighttpd-lte.conf" ] && conf="$D/lighttpd-lte.conf"
+if [ -f "$conf" ] && [ -f "$D/status.html" ]; then
+  mount -o bind "$conf" /vendor/tesla-android/lighttpd/lighttpd.conf
   mount -o bind "$D/status.html" /vendor/tesla-android/lighttpd/www-default/online/status.html
   stop lighttpd
   start lighttpd
